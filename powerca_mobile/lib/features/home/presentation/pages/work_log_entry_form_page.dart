@@ -1945,11 +1945,13 @@ class _ModeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
-    final activeBg = p.isDark ? p.accent : const Color(0xFF1E3A8A);
-    final fg = selected ? (p.isDark ? p.background : Colors.white) : p.inkSoft;
+    final activeBg = softFormBlue(p);
+    final fg = selected ? softOnFormBlue(p) : p.inkSoft;
     return Material(
       color: selected ? activeBg : Colors.transparent,
-      shape: const StadiumBorder(),
+      shape: StadiumBorder(
+        side: selected ? softFormBlueSide(p) : BorderSide.none,
+      ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,

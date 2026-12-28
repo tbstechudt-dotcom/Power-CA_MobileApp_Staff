@@ -585,11 +585,13 @@ class _SegmentButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
     final enabled = onTap != null;
-    final activeBg = p.isDark ? p.accent : const Color(0xFF1E3A8A);
-    final activeFg = p.isDark ? p.background : Colors.white;
+    final activeBg = softFormBlue(p);
+    final activeFg = softOnFormBlue(p);
     return Material(
       color: selected ? activeBg : Colors.transparent,
-      shape: const StadiumBorder(),
+      shape: StadiumBorder(
+        side: selected ? softFormBlueSide(p) : BorderSide.none,
+      ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,

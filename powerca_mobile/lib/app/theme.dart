@@ -50,6 +50,14 @@ class AppTheme {
   static const Color darkText = Color(0xFFF1F5F9);
   static const Color darkTextMuted = Color(0xFF8B95A8);
 
+  /// Light-mode button colour: the deep blue of "Save work log", with white
+  /// text on it.
+  static const Color buttonBlue = Color(0xFF1E3A8A);
+
+  /// Dark-mode accent and button colour: warm gold, with [darkBackground]
+  /// text on it.
+  static const Color darkGold = Color(0xFFE5B94E);
+
   static TextTheme _textTheme(Color primary, Color muted) {
     TextStyle s(double size, FontWeight w, Color c, {double ls = 0}) =>
         TextStyle(
@@ -146,7 +154,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: textPrimaryColor,
+          backgroundColor: buttonBlue,
           foregroundColor: surfaceColor,
           elevation: 0,
           minimumSize: const Size(64, 50),
@@ -161,7 +169,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: textPrimaryColor,
+          backgroundColor: buttonBlue,
           foregroundColor: surfaceColor,
           minimumSize: const Size(64, 50),
           shape: const StadiumBorder(),
@@ -254,7 +262,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: textPrimaryColor,
+        backgroundColor: buttonBlue,
         foregroundColor: surfaceColor,
         elevation: 2,
         shape: StadiumBorder(),
@@ -282,10 +290,10 @@ class AppTheme {
       primaryColor: primaryColor,
       scaffoldBackgroundColor: darkBackground,
       colorScheme: const ColorScheme.dark(
-        primary: Color(0xFF60A5FA),
+        primary: darkGold,
         onPrimary: darkBackground,
-        primaryContainer: Color(0xFF1E2A4A),
-        onPrimaryContainer: Color(0xFFBFD4FE),
+        primaryContainer: Color(0xFF3A3322),
+        onPrimaryContainer: Color(0xFFF5DFA6),
         secondary: accentColor,
         onSecondary: surfaceColor,
         error: Color(0xFFF87171),
@@ -319,7 +327,7 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: darkText,
+          backgroundColor: darkGold,
           foregroundColor: darkBackground,
           elevation: 0,
           minimumSize: const Size(64, 50),
@@ -334,7 +342,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: darkText,
+          backgroundColor: darkGold,
           foregroundColor: darkBackground,
           minimumSize: const Size(64, 50),
           shape: const StadiumBorder(),
@@ -350,7 +358,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: const Color(0xFF60A5FA),
+          foregroundColor: darkGold,
           shape: const StadiumBorder(),
         ),
       ),
@@ -395,7 +403,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: darkText,
+        backgroundColor: darkGold,
         foregroundColor: darkBackground,
         shape: StadiumBorder(),
       ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../shared/widgets/modern_bottom_navigation.dart';
 import '../../../../shared/widgets/app_drawer.dart';
 import '../../../../shared/widgets/home_style.dart';
 import '../../../../shared/widgets/soft_page.dart';
@@ -192,7 +191,6 @@ class _JobsFilteredPageState extends State<JobsFilteredPage> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: p.background,
-      extendBody: true,
       drawer: AppDrawer(currentStaff: widget.currentStaff),
       body: HomeBackground(
         child: SafeArea(
@@ -276,7 +274,13 @@ class _JobsFilteredPageState extends State<JobsFilteredPage> {
                             : 'No ${widget.statusFilter.toLowerCase()} jobs available',
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+                        // A sub-page: no tab bar, just clear the gesture bar.
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          0,
+                          20,
+                          24 + MediaQuery.paddingOf(context).bottom,
+                        ),
                         itemCount: filteredJobs.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 14),
                         itemBuilder: (context, index) {
@@ -288,10 +292,6 @@ class _JobsFilteredPageState extends State<JobsFilteredPage> {
             ],
           ),
         ),
-      ),
-      bottomNavigationBar: ModernBottomNavigation(
-        currentIndex: 1,
-        currentStaff: widget.currentStaff,
       ),
     );
   }

@@ -279,6 +279,7 @@ class PowerCAApp extends StatelessWidget {
             builder: (context, child) {
               return MaterialApp(
                 title: 'PowerCA - Auditor WorkLog',
+                navigatorKey: NotificationService.navigatorKey,
                 debugShowCheckedModeBanner: false,
                 theme: AppTheme.lightTheme,
                 darkTheme: AppTheme.darkTheme,
