@@ -187,7 +187,7 @@ class _AppHeaderState extends State<AppHeader> {
         label: label,
         child: Material(
           color: p.surface,
-          shape: CircleBorder(side: BorderSide(color: p.border)),
+          shape: CircleBorder(side: BorderSide(color: p.buttonOutline)),
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
@@ -346,7 +346,9 @@ class _AppHeaderState extends State<AppHeader> {
                 decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle),
                 child: Text(
                   initial.isEmpty ? 'U' : initial[0].toUpperCase(),
-                  style: SoftText.heading(p, size: 18).copyWith(color: Colors.white),
+                  // Dark letter on the gold circle in dark mode.
+                  style: SoftText.heading(p, size: 18)
+                      .copyWith(color: p.isDark ? p.background : Colors.white),
                 ),
               ),
               const SizedBox(width: 12),

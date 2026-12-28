@@ -18,6 +18,7 @@ import '../../../../shared/widgets/update_dialog.dart';
 import '../../../appointments/presentation/appointments_card.dart';
 import '../../../auth/domain/entities/staff.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
+import '../../../chat/presentation/chat_notifier.dart';
 import 'work_log_entry_form_page.dart';
 import 'work_log_list_page.dart';
 
@@ -104,6 +105,8 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
     _startSessionListener();
     // Start listening for login requests from other devices
     _startLoginRequestListener();
+    // New chat messages in the phone's notification area (no-op if running)
+    ChatNotifier.instance.start(widget.currentStaff);
   }
 
   @override
@@ -285,6 +288,7 @@ class _DashboardPageState extends State<DashboardPage> with WidgetsBindingObserv
               Navigator.pop(dialogContext);
               _isSessionDialogShowing = false;
               // Clear local session and navigate to splash
+              ChatNotifier.instance.stop();
               try {
                 final authRepository = getIt<AuthRepository>();
                 await authRepository.clearStaffSession();
@@ -912,7 +916,7 @@ class _StatusBadge extends StatelessWidget {
     // navy has too little contrast, so invert it (white dot, navy icon).
     final inverted = onPill && status == DayStatus.pending;
     final fill = inverted ? p.onPill : status.color(p);
-    final iconColor = inverted ? p.pill : Colors.white;
+    final iconColor = inverted ? p.todayFill : Colors.white;
 
     return Container(
       width: size,
@@ -955,7 +959,8 @@ class _DayCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
     final upcoming = status == DayStatus.upcoming;
-    final fill = isToday ? p.pill : p.surface;
+    // Today stays near-black navy in light mode (buttons are deep blue).
+    final fill = isToday ? p.todayFill : p.surface;
     final dateColor = isToday ? p.onPill : (upcoming ? p.muted : p.ink);
 
     return Semantics(
@@ -1016,7 +1021,7 @@ class _DayCapsule extends StatelessWidget {
                         const SizedBox(height: 6),
                         _StatusBadge(
                           status: status,
-                          ring: isToday ? p.pill : p.surface,
+                          ring: isToday ? p.todayFill : p.surface,
                           onPill: isToday,
                         ),
                       ],

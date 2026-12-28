@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +14,28 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   bool _isInitialized = false;
+
+  /// The app's navigator, so a tapped notification can open a page.
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
+
+  /// Tap handlers by payload type (the part before ":", e.g. "chat").
+  final Map<String, void Function(String id)> _tapHandlers = {};
+  bool _launchPayloadTaken = false;
+
+  void registerTapHandler(String type, void Function(String id) handler) {
+    _tapHandlers[type] = handler;
+  }
+
+  /// Payload of the notification that started the app, given out once.
+  Future<String?> takeLaunchPayload() async {
+    if (_launchPayloadTaken || !_isInitialized) return null;
+    _launchPayloadTaken = true;
+    final details = await _flutterLocalNotificationsPlugin
+        .getNotificationAppLaunchDetails();
+    if (details?.didNotificationLaunchApp != true) return null;
+    return details!.notificationResponse?.payload;
+  }
 
   /// Initialize the notification service
   /// Call this once in main.dart before runApp
@@ -49,8 +71,8 @@ class NotificationService {
     bool granted = true;
 
     // Android 13+ requires explicit permission request
-    final androidPlugin = _flutterLocalNotificationsPlugin
-        .resolvePlatformSpecificImplementation<
+    final androidPlugin =
+        _flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
 
     if (androidPlugin != null) {
@@ -59,8 +81,8 @@ class NotificationService {
     }
 
     // iOS permission request
-    final iosPlugin = _flutterLocalNotificationsPlugin
-        .resolvePlatformSpecificImplementation<
+    final iosPlugin =
+        _flutterLocalNotificationsPlugin.resolvePlatformSpecificImplementation<
             IOSFlutterLocalNotificationsPlugin>();
 
     if (iosPlugin != null) {
@@ -119,7 +141,8 @@ class NotificationService {
       payload: 'leave:$leaveId',
     );
 
-    debugPrint('NotificationService: Showed leave notification for ID $leaveId');
+    debugPrint(
+        'NotificationService: Showed leave notification for ID $leaveId');
   }
 
   /// Show a new pinboard reminder notification
@@ -163,7 +186,59 @@ class NotificationService {
       payload: 'pinboard:$remId',
     );
 
-    debugPrint('NotificationService: Showed pinboard notification for ID $remId');
+    debugPrint(
+        'NotificationService: Showed pinboard notification for ID $remId');
+  }
+
+  /// Chat notifications use one id per chat so a new message replaces the
+  /// previous one instead of stacking up.
+  static int _chatNotificationId(int roomId) => 1000000 + roomId;
+
+  /// New chat message(s) in one chat. [title] is the person or group,
+  /// [body] the latest message, [unread] how many are unread.
+  Future<void> showChatNotification({
+    required int roomId,
+    required String title,
+    required String body,
+    int unread = 1,
+  }) async {
+    if (!_isInitialized) return;
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'chat_messages',
+        'Chat messages',
+        channelDescription: 'New messages from your colleagues',
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.message,
+        icon: '@mipmap/ic_launcher',
+        styleInformation: BigTextStyleInformation(body),
+        number: unread,
+        subText: unread > 1 ? '$unread new messages' : null,
+        groupKey: 'powerca_chat',
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+        threadIdentifier: 'chat_$roomId',
+      ),
+    );
+    await _flutterLocalNotificationsPlugin.show(
+      id: _chatNotificationId(roomId),
+      title: title,
+      body: body,
+      notificationDetails: details,
+      payload: 'chat:$roomId',
+    );
+  }
+
+  /// Remove a chat's notification (e.g. once the chat is opened or read).
+  Future<void> cancelChatNotification(int roomId) async {
+    if (!_isInitialized) return;
+    await _flutterLocalNotificationsPlugin.cancel(
+      id: _chatNotificationId(roomId),
+    );
   }
 
   static const int _workLogReminderId = 9001;
@@ -227,7 +302,7 @@ class NotificationService {
         final type = parts[0];
         final id = parts[1];
         debugPrint('NotificationService: Type=$type, ID=$id');
-        // TODO: Navigate to relevant page if needed
+        _tapHandlers[type]?.call(id);
       }
     }
   }
