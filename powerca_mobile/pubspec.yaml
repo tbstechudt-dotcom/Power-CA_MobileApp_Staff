@@ -1,7 +1,7 @@
 name: powerca_mobile
 description: PowerCA - Auditor WorkLog Mobile App
 publish_to: 'none'
-version: 2.0.1+12
+version: 2.0.2+13
 
 environment:
   sdk: ^3.0.0
@@ -78,6 +78,9 @@ dependencies:
   # Notifications
   flutter_local_notifications: ^20.1.0
   sms_autofill: ^2.4.1
+  flutter_native_contact_picker: ^0.0.12
+  geolocator: ^14.0.2
+  geocoding: ^5.0.1
   # firebase_messaging: ^14.7.4  # Only for mobile - disabled for web testing
 
 dev_dependencies:

@@ -6,10 +6,15 @@ import '../../core/services/app_update_service.dart';
 import '../../core/services/tab_data_cache.dart';
 import '../../features/auth/domain/entities/staff.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/chat/data/chat_store.dart';
+import '../../features/chat/presentation/chat_list_page.dart';
+import '../../features/chat/presentation/chat_notifier.dart';
+import '../../features/chat/presentation/chat_widgets.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/settings/presentation/pages/app_update_page.dart';
 import '../../features/settings/presentation/pages/help_support_page.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
+import 'home_style.dart';
 import 'soft_page.dart';
 
 /// Navy side menu. It opens from the left (Scaffold.drawer), so the
@@ -27,6 +32,52 @@ class AppDrawer extends StatefulWidget {
 }
 
 class _AppDrawerState extends State<AppDrawer> {
+  /// Unread chat messages, shown as a badge on the Chat item.
+  int _unreadChats = 0;
+
+  /// Numbers each badge request, so a slow older answer can't overwrite a
+  /// newer one.
+  int _unreadRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUnreadChats();
+    // The drawer stays open under pages opened from it, so refresh the badge
+    // whenever chat data changes (a chat marked read, a new message).
+    ChatStore.instance.addListener(_onChatsChanged);
+    // My profile photo in the header.
+    ChatStore.instance.photosChanged.addListener(_onPhotos);
+    ChatStore.instance.loadPhotos(widget.currentStaff.orgId);
+  }
+
+  @override
+  void dispose() {
+    ChatStore.instance.removeListener(_onChatsChanged);
+    ChatStore.instance.photosChanged.removeListener(_onPhotos);
+    super.dispose();
+  }
+
+  void _onPhotos() {
+    if (mounted) setState(() {});
+  }
+
+  void _onChatsChanged() {
+    if (mounted) _loadUnreadChats();
+  }
+
+  Future<void> _loadUnreadChats() async {
+    final request = ++_unreadRequest;
+    try {
+      final n = await ChatStore.instance.unreadTotal(widget.currentStaff);
+      if (mounted && request == _unreadRequest) {
+        setState(() => _unreadChats = n);
+      }
+    } catch (_) {
+      // No badge when chat is unavailable.
+    }
+  }
+
   String _getInitials(String name) {
     // Use letters/digits only, so names like "TEST USER (DUMMY)" give "TU"
     // rather than "T(".
@@ -84,73 +135,84 @@ class _AppDrawerState extends State<AppDrawer> {
           bottomRight: Radius.circular(28),
         ),
       ),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _buildProfileHeader(p, colors),
-            Divider(height: 1, thickness: 1, color: colors.divider),
+      // Same soft blue glow (top-right) as the Home screen behind it.
+      child: HomeBackground(
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildProfileHeader(p, colors),
+              Divider(height: 1, thickness: 1, color: colors.divider),
 
-            // Menu items
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(8.w, 16.h, 8.w, 8.h),
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 6.h),
-                    child: Text(
-                      'Menu',
-                      style: SoftText.caption(p, size: 12.5)
-                          .copyWith(color: colors.muted),
+              // Menu items
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(8.w, 16.h, 8.w, 8.h),
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(14.w, 0, 14.w, 6.h),
+                      child: Text(
+                        'Menu',
+                        style: SoftText.caption(p, size: 12.5)
+                            .copyWith(color: colors.muted),
+                      ),
                     ),
-                  ),
-                  _buildMenuItem(
-                    p,
-                    colors,
-                    icon: Icons.person_outline_rounded,
-                    title: 'My profile',
-                    onTap: () => _handleMenuTap(context, 'Profile'),
-                  ),
-                  _buildMenuItem(
-                    p,
-                    colors,
-                    icon: Icons.settings_outlined,
-                    title: 'Settings',
-                    onTap: () => _handleMenuTap(context, 'Settings'),
-                  ),
-                  _buildMenuItem(
-                    p,
-                    colors,
-                    icon: Icons.system_update_outlined,
-                    title: 'App update',
-                    trailing: 'v${AppUpdateService.currentVersionName}',
-                    onTap: () => _handleMenuTap(context, 'AppUpdate'),
-                  ),
-                  _buildMenuItem(
-                    p,
-                    colors,
-                    icon: Icons.help_outline_rounded,
-                    title: 'Help & support',
-                    onTap: () => _handleMenuTap(context, 'HelpSupport'),
-                  ),
-                ],
+                    _buildMenuItem(
+                      p,
+                      colors,
+                      icon: Icons.person_outline_rounded,
+                      title: 'My profile',
+                      onTap: () => _handleMenuTap(context, 'Profile'),
+                    ),
+                    _buildMenuItem(
+                      p,
+                      colors,
+                      icon: Icons.chat_bubble_outline_rounded,
+                      title: 'Chat',
+                      badge: _unreadChats,
+                      onTap: () => _handleMenuTap(context, 'Chat'),
+                    ),
+                    _buildMenuItem(
+                      p,
+                      colors,
+                      icon: Icons.settings_outlined,
+                      title: 'Settings',
+                      onTap: () => _handleMenuTap(context, 'Settings'),
+                    ),
+                    _buildMenuItem(
+                      p,
+                      colors,
+                      icon: Icons.system_update_outlined,
+                      title: 'App update',
+                      trailing: 'v${AppUpdateService.currentVersionName}',
+                      onTap: () => _handleMenuTap(context, 'AppUpdate'),
+                    ),
+                    _buildMenuItem(
+                      p,
+                      colors,
+                      icon: Icons.help_outline_rounded,
+                      title: 'Help & support',
+                      onTap: () => _handleMenuTap(context, 'HelpSupport'),
+                    ),
+                  ],
+                ),
               ),
-            ),
 
-            // Sign out
-            Divider(height: 1, thickness: 1, color: colors.divider),
-            Padding(
-              padding: EdgeInsets.fromLTRB(8.w, 8.h, 8.w, 12.h),
-              child: _buildMenuItem(
-                p,
-                colors,
-                icon: Icons.logout_rounded,
-                title: 'Sign out',
-                color: colors.danger,
-                onTap: () => _handleLogout(context),
+              // Sign out
+              Divider(height: 1, thickness: 1, color: colors.divider),
+              Padding(
+                padding: EdgeInsets.fromLTRB(8.w, 8.h, 8.w, 12.h),
+                child: _buildMenuItem(
+                  p,
+                  colors,
+                  icon: Icons.logout_rounded,
+                  title: 'Sign out',
+                  color: colors.danger,
+                  onTap: () => _handleLogout(context),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -161,18 +223,22 @@ class _AppDrawerState extends State<AppDrawer> {
       padding: EdgeInsets.fromLTRB(18.w, 18.h, 8.w, 16.h),
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: colors.avatar,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              _getInitials(widget.currentStaff.name),
-              style: SoftText.heading(p, size: 16)
-                  .copyWith(color: colors.onAvatar),
+          ChatPhoto(
+            url: ChatStore.instance.photoOf(widget.currentStaff.staffId),
+            size: 44,
+            fallback: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: colors.avatar,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                _getInitials(widget.currentStaff.name),
+                style: SoftText.heading(p, size: 16)
+                    .copyWith(color: colors.onAvatar),
+              ),
             ),
           ),
           SizedBox(width: 12.w),
@@ -216,6 +282,7 @@ class _AppDrawerState extends State<AppDrawer> {
     required String title,
     required VoidCallback onTap,
     String? trailing,
+    int badge = 0,
     Color? color,
   }) {
     final fg = color ?? colors.ink;
@@ -239,8 +306,14 @@ class _AppDrawerState extends State<AppDrawer> {
             if (trailing != null)
               Text(
                 trailing,
-                style: SoftText.caption(p, size: 12)
-                    .copyWith(color: colors.muted),
+                style:
+                    SoftText.caption(p, size: 12).copyWith(color: colors.muted),
+              ),
+            if (badge > 0)
+              ChatUnreadBadge(
+                count: badge,
+                color: colors.avatar,
+                textColor: colors.onAvatar,
               ),
           ],
         ),
@@ -268,6 +341,8 @@ class _AppDrawerState extends State<AppDrawer> {
     Widget? page;
     if (title == 'Profile') {
       page = ProfilePage(currentStaff: widget.currentStaff);
+    } else if (title == 'Chat') {
+      page = ChatListPage(currentStaff: widget.currentStaff);
     } else if (title == 'Settings') {
       page = const SettingsPage();
     } else if (title == 'AppUpdate') {
@@ -280,7 +355,10 @@ class _AppDrawerState extends State<AppDrawer> {
     // The drawer is intentionally left open underneath the new page, so
     // pressing back on that page returns to the open drawer (pick another
     // item, or press back again to close it).
-    navigator.push(MaterialPageRoute(builder: (_) => page!));
+    // Refresh the chat badge on the way back, too.
+    navigator
+        .push(MaterialPageRoute(builder: (_) => page!))
+        .then((_) => _onChatsChanged());
   }
 
   void _handleLogout(BuildContext context) {
@@ -337,6 +415,8 @@ class _AppDrawerState extends State<AppDrawer> {
 
                       // Drop cached page data so the next user starts clean.
                       TabDataCache.clear();
+                      // Stop chat notifications for this user.
+                      ChatNotifier.instance.stop();
 
                       // Clear the saved session
                       try {
@@ -364,8 +444,8 @@ class _AppDrawerState extends State<AppDrawer> {
   }
 }
 
-/// Colors of the drawer panel: deep navy in light mode, the palette's
-/// surface in dark mode.
+/// Colors of the drawer panel: dark text on the Home screen's soft
+/// background in light mode, the palette's surface in dark mode.
 class _DrawerColors {
   final Color background;
   final Color ink;
@@ -398,14 +478,13 @@ class _DrawerColors {
       );
     }
     return _DrawerColors(
-      background: p.pill, // deep navy #0B1A30
-      ink: p.onPill,
-      muted: p.onPill.withValues(alpha: 0.55),
-      divider: p.onPill.withValues(alpha: 0.10),
+      background: p.surface, // white
+      ink: p.ink,
+      muted: p.muted,
+      divider: p.border,
       avatar: p.accent,
       onAvatar: Colors.white,
-      // The lighter red reads better on the navy panel.
-      danger: SoftPalette.dark.danger,
+      danger: p.danger,
     );
   }
 }

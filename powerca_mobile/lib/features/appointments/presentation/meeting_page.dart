@@ -16,7 +16,8 @@ import 'party_picker_sheet.dart';
 ///
 /// Opened empty from the Home "Add meeting" button, or with [appointment]
 /// from the Home appointments list. The Outcome tab unlocks once the
-/// appointment has been saved.
+/// appointment has been saved. A saved appointment shows "New entry" to
+/// clear the form and book another meeting on the same page.
 class MeetingPage extends StatefulWidget {
   final Staff currentStaff;
   final Appointment? appointment;
@@ -38,6 +39,9 @@ class _MeetingPageState extends State<MeetingPage> with SingleTickerProviderStat
 
   final _store = AppointmentStore.instance;
   late final TabController _tabs;
+
+  /// Scroll of the Appointment tab, so "New entry" can return to the top.
+  final _formScroll = ScrollController();
 
   Appointment? _appointment;
   bool _saving = false;
@@ -109,6 +113,7 @@ class _MeetingPageState extends State<MeetingPage> with SingleTickerProviderStat
   void dispose() {
     _tabs.removeListener(_onTabChanged);
     _tabs.dispose();
+    _formScroll.dispose();
     _purposeController.dispose();
     _keyPersonController.dispose();
     super.dispose();
@@ -408,6 +413,72 @@ class _MeetingPageState extends State<MeetingPage> with SingleTickerProviderStat
     }
   }
 
+  /// The form has edits that are not saved to the loaded appointment.
+  bool get _hasUnsavedChanges {
+    final a = _appointment;
+    if (a == null) return false;
+    final savedParty = a.meetWith == MeetWith.existingClient ? a.clientId : a.contactId;
+    final apptChanged = _editable &&
+        (_meetWith != a.meetWith ||
+            _mode != a.mode ||
+            _partyId != savedParty ||
+            !DateUtils.isSameDay(_date, a.meetingDate) ||
+            _time != a.meetingTime ||
+            _duration != (a.durationMinutes ?? 60) ||
+            _purposeController.text.trim() != (a.purpose ?? '').trim());
+    final savedSpent = a.actualTimeSpent ?? Duration(minutes: a.durationMinutes ?? 60);
+    final outcomeChanged = a.isOpen &&
+        (_reschedule ||
+            _timeSpent != savedSpent ||
+            _keyPersonController.text.trim() != (a.keyPerson ?? '').trim());
+    return apptChanged || outcomeChanged;
+  }
+
+  /// Clears the form for another meeting, without leaving the page. Keeps
+  /// the date, client/contact choice, mode and duration (handy when
+  /// booking several meetings); clears who, time and purpose.
+  Future<void> _startNewEntry() async {
+    if (_hasUnsavedChanges) {
+      final ok = await showSoftConfirmDialog(
+        context,
+        title: 'Discard changes?',
+        message: 'Your changes to the meeting with ${_appointment!.partyName} are not saved.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep editing',
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+    }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    setState(() {
+      _appointment = null;
+      if (_date.isBefore(today)) _date = today;
+      _partyId = null;
+      _partyName = null;
+      _time = null;
+      _purposeController.clear();
+      _apptSubmitted = false;
+      _apptError = null;
+      _timeSpent = Duration.zero;
+      _keyPersonController.clear();
+      _reschedule = false;
+      _reschedDate = null;
+      _reschedTime = null;
+      _outcomeSubmitted = false;
+      _outcomeError = null;
+    });
+    if (_tabs.index != 0) _tabs.animateTo(0);
+    if (_formScroll.hasClients) {
+      _formScroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   // ---------------------------------------------------------------- UI
 
   @override
@@ -416,21 +487,44 @@ class _MeetingPageState extends State<MeetingPage> with SingleTickerProviderStat
     final onOutcome = _tabs.index == 1;
     final a = _appointment;
 
-    Widget? bottomBar;
+    // Main action of the open tab, if there is one. Labels are short once
+    // a meeting is saved, as they share the bar with "New entry".
+    Widget? primary;
     if (!onOutcome && _editable) {
-      bottomBar = SoftPillButton(
-        label: a == null ? 'Save appointment' : 'Update appointment',
+      primary = SoftPillButton(
+        label: a == null ? 'Save appointment' : 'Update',
         icon: Icons.event_available_rounded,
         loading: _saving,
         onPressed: _saveAppointment,
       );
     } else if (onOutcome && a != null && a.isOpen) {
-      bottomBar = SoftPillButton(
-        label: _reschedule ? 'Save & reschedule' : 'Save outcome',
+      primary = SoftPillButton(
+        label: _reschedule ? 'Reschedule' : 'Save outcome',
         icon: _reschedule ? Icons.event_repeat_rounded : Icons.check_rounded,
         loading: _saving,
         onPressed: _saveOutcome,
       );
+    }
+
+    Widget? bottomBar = primary;
+    if (a != null) {
+      // Once a meeting is saved, "New entry" (on both tabs) clears the form
+      // for the next meeting without leaving the page.
+      final newEntry = SoftPillButton(
+        label: 'New entry',
+        icon: Icons.add_rounded,
+        variant: SoftPillVariant.tonal,
+        onPressed: _saving ? null : _startNewEntry,
+      );
+      bottomBar = primary == null
+          ? newEntry
+          : Row(
+              children: [
+                Expanded(child: newEntry),
+                const SizedBox(width: 10),
+                Expanded(child: primary),
+              ],
+            );
     }
 
     return SoftScaffold(
@@ -439,27 +533,33 @@ class _MeetingPageState extends State<MeetingPage> with SingleTickerProviderStat
       bottomBar: bottomBar,
       body: Column(
         children: [
+          // Same tab switch as the job page's "Task summary / Day summary":
+          // white pill track, hairline border, soft shadow, round blue pill.
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Container(
-              height: 44,
+              height: 52,
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: p.surfaceAlt,
-                borderRadius: BorderRadius.circular(22),
+                color: p.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: p.border),
+                boxShadow: p.shadow,
               ),
               child: TabBar(
                 controller: _tabs,
                 indicator: BoxDecoration(
-                  color: p.pill,
-                  borderRadius: BorderRadius.circular(18),
+                  color: softBlue(p),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
-                labelColor: p.onPill,
+                splashBorderRadius: BorderRadius.circular(999),
+                labelColor: softOnBlue(p),
                 unselectedLabelColor: p.inkSoft,
                 labelStyle: SoftText.heading(p, size: 13.5),
-                unselectedLabelStyle: SoftText.heading(p, size: 13.5),
+                unselectedLabelStyle: SoftText.heading(p, size: 13.5)
+                    .copyWith(fontWeight: FontWeight.w500),
                 tabs: [
                   const Tab(text: 'Appointment'),
                   Tab(
@@ -538,6 +638,7 @@ class _MeetingPageState extends State<MeetingPage> with SingleTickerProviderStat
     final isClient = _meetWith == MeetWith.existingClient;
     final noun = isClient ? 'client' : 'contact';
     return SingleChildScrollView(
+      controller: _formScroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       child: AbsorbPointer(
         absorbing: !_editable,
@@ -869,8 +970,8 @@ class _Segmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
-    final activeBg = p.isDark ? p.accent : const Color(0xFF1E3A8A);
-    final activeFg = p.isDark ? p.background : Colors.white;
+    final activeBg = softFormBlue(p);
+    final activeFg = softOnFormBlue(p);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -883,7 +984,10 @@ class _Segmented<T> extends StatelessWidget {
             Expanded(
               child: Material(
                 color: v == selected ? activeBg : Colors.transparent,
-                borderRadius: BorderRadius.circular(11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                  side: v == selected ? softFormBlueSide(p) : BorderSide.none,
+                ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(11),
                   onTap: () => onChanged(v),

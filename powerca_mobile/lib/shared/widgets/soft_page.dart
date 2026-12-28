@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import 'home_style.dart';
 
 /// Soft UI page kit.
 ///
@@ -57,7 +58,9 @@ class SoftPalette {
     muted: AppTheme.textMutedColor,
     accent: AppTheme.primaryColor,
     accentSoft: AppTheme.primaryVeryLight,
-    pill: Color(0xFF0B1A30), // deep navy primary action
+    // Primary buttons and selected chips: the deep blue of "Save work log"
+    // (was near-black navy, now kept only for [navy] uses).
+    pill: AppTheme.buttonBlue,
     onPill: Colors.white,
     success: Color(0xFF10B981),
     warning: Color(0xFFF59E0B),
@@ -74,9 +77,10 @@ class SoftPalette {
     ink: AppTheme.darkText,
     inkSoft: Color(0xFFCBD5E1),
     muted: AppTheme.darkTextMuted,
-    accent: Color(0xFF60A5FA),
-    accentSoft: Color(0xFF1E2A4A),
-    pill: AppTheme.darkText,
+    accent: AppTheme.darkGold, // warm gold (was sky blue 60A5FA)
+    accentSoft: Color(0xFF3A3322),
+    pill: AppTheme.darkGold, // primary buttons and selected chips: gold
+    // with dark text (was white)
     onPill: AppTheme.darkBackground,
     success: Color(0xFF34D399),
     warning: Color(0xFFFBBF24),
@@ -100,6 +104,18 @@ class SoftPalette {
 
   /// Tinted background for a status / accent color.
   Color tint(Color c) => c.withValues(alpha: isDark ? 0.18 : 0.10);
+
+  /// Near-black navy of the bottom bar and the calendar's "today" date in
+  /// light mode (buttons use the deep blue [pill] instead).
+  static const Color navy = Color(0xFF0B1A30);
+
+  /// Filled "today" date on the week calendar: navy (light), gold (dark).
+  Color get todayFill => isDark ? pill : navy;
+
+  /// Outline of round icon buttons. In dark mode a soft white line, so the
+  /// buttons don't melt into the dark background.
+  Color get buttonOutline =>
+      isDark ? Colors.white.withValues(alpha: 0.18) : border;
 }
 
 /// Shared text styles (Geist).
@@ -160,6 +176,26 @@ class SoftScaffold extends StatelessWidget {
   final Widget? bottomBar;
   final Widget? drawer;
 
+  /// Header title size; 20 by default.
+  final double titleSize;
+
+  /// When set, the header sits on a tinted panel that runs from the top of
+  /// the screen (behind the status bar) with rounded bottom corners.
+  final bool tintedHeader;
+
+  /// Extra content placed inside the header panel, under the title (e.g. a
+  /// search bar and filter chips).
+  final Widget? headerBottom;
+
+  /// With [tintedHeader], painted behind the header panel instead of the
+  /// flat tint (e.g. the sign-in screens' blue gradient, AuthHero). The
+  /// title and subtitle turn white to read on it.
+  final Widget? headerBackground;
+
+  /// Paint the whole page with the Home screen background (a soft blue glow
+  /// in the top-right corner) instead of the flat page color.
+  final bool homeBackground;
+
   const SoftScaffold({
     super.key,
     required this.title,
@@ -172,11 +208,72 @@ class SoftScaffold extends StatelessWidget {
     this.bottomNavigationBar,
     this.bottomBar,
     this.drawer,
+    this.titleSize = 20,
+    this.tintedHeader = false,
+    this.headerBottom,
+    this.headerBackground,
+    this.homeBackground = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
+    final header = SoftPageHeader(
+      title: title,
+      subtitle: subtitle,
+      actions: actions,
+      showBack: showBack,
+      onBack: onBack,
+      titleSize: titleSize,
+      onColor: tintedHeader && headerBackground != null,
+    );
+    final content = tintedHeader
+        ? Column(
+            children: [
+              Container(
+                width: double.infinity,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: headerBackground == null ? headerTint(p) : null,
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(26),
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    if (headerBackground != null)
+                      Positioned.fill(child: headerBackground!),
+                    SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            header,
+                            if (headerBottom != null) headerBottom!,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: SafeArea(top: false, bottom: false, child: body),
+              ),
+            ],
+          )
+        : SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                header,
+                if (headerBottom != null) headerBottom!,
+                Expanded(child: body),
+              ],
+            ),
+          );
     return Scaffold(
       backgroundColor: p.background,
       drawer: drawer,
@@ -202,23 +299,13 @@ class SoftScaffold extends StatelessWidget {
                     ),
                   ),
                 )),
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            SoftPageHeader(
-              title: title,
-              subtitle: subtitle,
-              actions: actions,
-              showBack: showBack,
-              onBack: onBack,
-            ),
-            Expanded(child: body),
-          ],
-        ),
-      ),
+      body: homeBackground ? HomeBackground(child: content) : content,
     );
   }
+
+  /// Soft blue of the tinted header panel (the Home screen's top glow).
+  static Color headerTint(SoftPalette p) =>
+      p.isDark ? const Color(0xFF1B2A4D) : const Color(0xFFE3ECFC);
 }
 
 /// Page header: round back button, large title, optional subtitle and
@@ -229,6 +316,10 @@ class SoftPageHeader extends StatelessWidget {
   final List<Widget> actions;
   final bool showBack;
   final VoidCallback? onBack;
+  final double titleSize;
+
+  /// Sits on a strong color (a gradient header): white title and subtitle.
+  final bool onColor;
 
   const SoftPageHeader({
     super.key,
@@ -237,11 +328,15 @@ class SoftPageHeader extends StatelessWidget {
     this.actions = const [],
     this.showBack = true,
     this.onBack,
+    this.titleSize = 20,
+    this.onColor = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
+    final titleStyle = SoftText.title(p, size: titleSize);
+    final subtitleStyle = SoftText.caption(p);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Row(
@@ -262,7 +357,9 @@ class SoftPageHeader extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: SoftText.title(p, size: 20),
+                  style: onColor
+                      ? titleStyle.copyWith(color: Colors.white)
+                      : titleStyle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -270,7 +367,11 @@ class SoftPageHeader extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: SoftText.caption(p),
+                    style: onColor
+                        ? subtitleStyle.copyWith(
+                            color: Colors.white.withValues(alpha: 0.85),
+                          )
+                        : subtitleStyle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -307,7 +408,7 @@ class SoftIconButton extends StatelessWidget {
     final p = SoftPalette.of(context);
     final button = Material(
       color: p.surface,
-      shape: CircleBorder(side: BorderSide(color: p.border)),
+      shape: CircleBorder(side: BorderSide(color: p.buttonOutline)),
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
@@ -427,6 +528,28 @@ class SoftSectionTitle extends StatelessWidget {
 /// [blue] is the deep-blue primary used on forms ("Save work log").
 enum SoftPillVariant { dark, outline, tonal, danger, blue }
 
+/// The deep-blue primary of [SoftPillVariant.blue] ("Save work log").
+Color softBlue(SoftPalette p) =>
+    p.isDark ? p.accent : AppTheme.buttonBlue;
+
+/// Text / icon color on [softBlue].
+Color softOnBlue(SoftPalette p) => p.isDark ? p.background : Colors.white;
+
+/// Secondary blue for the selected choice in a form (Existing client / New
+/// contact, duration, leave type...): solid bright blue in light mode; in
+/// dark mode a gold outline (faint gold fill, see [softFormBlueSide]).
+/// Main buttons keep the solid [softBlue].
+Color softFormBlue(SoftPalette p) =>
+    p.isDark ? p.accent.withValues(alpha: 0.16) : AppTheme.primaryColor;
+
+/// Text / icon color on [softFormBlue]: gold (dark), white (light).
+Color softOnFormBlue(SoftPalette p) => p.isDark ? p.accent : Colors.white;
+
+/// Border of the selected form choice: a thin gold line in dark mode, none
+/// in light mode.
+BorderSide softFormBlueSide(SoftPalette p) =>
+    p.isDark ? BorderSide(color: p.accent, width: 1.5) : BorderSide.none;
+
 /// Stadium-shaped button. [SoftPillVariant.dark] is the primary action.
 class SoftPillButton extends StatelessWidget {
   final String label;
@@ -478,8 +601,8 @@ class SoftPillButton extends StatelessWidget {
         bg = p.tint(p.danger);
         fg = p.danger;
       case SoftPillVariant.blue:
-        bg = p.isDark ? p.accent : const Color(0xFF1E3A8A);
-        fg = p.isDark ? p.background : Colors.white;
+        bg = softBlue(p);
+        fg = softOnBlue(p);
     }
 
     final content = loading
@@ -595,7 +718,8 @@ class SoftIconBadge extends StatelessWidget {
   final Color? color;
   final double size;
 
-  const SoftIconBadge({super.key, required this.icon, this.color, this.size = 42});
+  const SoftIconBadge(
+      {super.key, required this.icon, this.color, this.size = 42});
 
   @override
   Widget build(BuildContext context) {
@@ -619,7 +743,8 @@ class SoftInfoRow extends StatelessWidget {
   final String label;
   final String value;
 
-  const SoftInfoRow({super.key, this.icon, required this.label, required this.value});
+  const SoftInfoRow(
+      {super.key, this.icon, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -643,7 +768,8 @@ class SoftInfoRow extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: SoftText.body(p, color: p.ink).copyWith(fontWeight: FontWeight.w500),
+              style: SoftText.body(p, color: p.ink)
+                  .copyWith(fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -659,27 +785,36 @@ class SoftSegmentedChips extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final List<int?>? counts;
 
+  /// Optional icon shown before each label.
+  final List<IconData>? icons;
+
+  /// Smaller chips (shorter, tighter padding, smaller text and icons).
+  final bool compact;
+
   const SoftSegmentedChips({
     super.key,
     required this.labels,
     required this.selectedIndex,
     required this.onSelected,
     this.counts,
+    this.icons,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
     return SizedBox(
-      height: 40,
+      height: compact ? 34 : 40,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: labels.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, __) => SizedBox(width: compact ? 6 : 8),
         itemBuilder: (context, i) {
           final selected = i == selectedIndex;
-          final count = counts != null && i < counts!.length ? counts![i] : null;
+          final count =
+              counts != null && i < counts!.length ? counts![i] : null;
           return Material(
             color: selected ? p.pill : p.surface,
             shape: StadiumBorder(
@@ -689,16 +824,29 @@ class SoftSegmentedChips extends StatelessWidget {
               customBorder: const StadiumBorder(),
               onTap: () => onSelected(i),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 16),
                 child: Center(
-                  child: Text(
-                    count == null ? labels[i] : '${labels[i]}  $count',
-                    style: TextStyle(
-                      fontFamily: AppTheme.fontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? p.onPill : p.inkSoft,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (icons != null && i < icons!.length) ...[
+                        Icon(
+                          icons![i],
+                          size: compact ? 15 : 17,
+                          color: selected ? p.onPill : p.muted,
+                        ),
+                        SizedBox(width: compact ? 5 : 6),
+                      ],
+                      Text(
+                        count == null ? labels[i] : '${labels[i]}  $count',
+                        style: TextStyle(
+                          fontFamily: AppTheme.fontFamily,
+                          fontSize: compact ? 12 : 13,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? p.onPill : p.inkSoft,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -740,10 +888,12 @@ class SoftMessage extends StatelessWidget {
           children: [
             SoftIconBadge(icon: icon, color: color ?? p.muted, size: 60),
             const SizedBox(height: 16),
-            Text(title, style: SoftText.heading(p), textAlign: TextAlign.center),
+            Text(title,
+                style: SoftText.heading(p), textAlign: TextAlign.center),
             if (message != null) ...[
               const SizedBox(height: 6),
-              Text(message!, style: SoftText.body(p), textAlign: TextAlign.center),
+              Text(message!,
+                  style: SoftText.body(p), textAlign: TextAlign.center),
             ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 20),
@@ -793,7 +943,8 @@ Future<bool> showSoftConfirmDialog(
             Expanded(
               child: SoftPillButton(
                 label: confirmLabel,
-                variant: destructive ? SoftPillVariant.danger : SoftPillVariant.dark,
+                variant:
+                    destructive ? SoftPillVariant.danger : SoftPillVariant.dark,
                 height: 46,
                 onPressed: () => Navigator.pop(ctx, true),
               ),

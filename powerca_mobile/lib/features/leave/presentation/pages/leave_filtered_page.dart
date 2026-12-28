@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../../../../shared/widgets/modern_bottom_navigation.dart';
 import '../../../../shared/widgets/app_drawer.dart';
 import '../../../../shared/widgets/soft_page.dart';
 import '../../../../shared/widgets/soft_ui.dart';
@@ -118,10 +117,6 @@ class _LeaveFilteredPageState extends State<LeaveFilteredPage> {
           '${widget.leaves.length} ${widget.leaves.length == 1 ? 'request' : 'requests'}',
       actions: [SoftIconBadge(icon: _getStatusIcon(), color: statusColor)],
       drawer: AppDrawer(currentStaff: widget.currentStaff),
-      bottomNavigationBar: ModernBottomNavigation(
-        currentIndex: 2,
-        currentStaff: widget.currentStaff,
-      ),
       body: Column(
         children: [
           // Search Bar
@@ -165,7 +160,13 @@ class _LeaveFilteredPageState extends State<LeaveFilteredPage> {
                     message: 'No ${widget.statusFilter.toLowerCase()} leaves available',
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    // A sub-page: no tab bar, just clear the gesture bar.
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      8,
+                      20,
+                      24 + MediaQuery.paddingOf(context).bottom,
+                    ),
                     itemCount: leaves.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) => _buildLeaveCard(context, leaves[index]),

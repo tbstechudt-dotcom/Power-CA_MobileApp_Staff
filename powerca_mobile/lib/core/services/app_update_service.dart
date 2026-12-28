@@ -49,8 +49,8 @@ class AppUpdateService {
   final _dio = Dio();
 
   // Current app version - UPDATE THIS when releasing new versions
-  static const String currentVersionName = '2.0.1';
-  static const int currentVersionCode = 12;
+  static const String currentVersionName = '2.0.2';
+  static const int currentVersionCode = 13;
 
   /// Check if a new version is available
   Future<AppVersionInfo?> checkForUpdate() async {

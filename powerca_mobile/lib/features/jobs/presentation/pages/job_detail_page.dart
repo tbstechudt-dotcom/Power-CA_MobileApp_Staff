@@ -6,6 +6,8 @@ import '../../../../app/theme.dart';
 import '../../../../shared/widgets/home_style.dart';
 import '../../../../shared/widgets/soft_page.dart';
 import '../../../auth/domain/entities/staff.dart';
+import '../../../chat/domain/chat_models.dart';
+import '../../../chat/presentation/chat_job_share.dart';
 import '../../../home/presentation/pages/work_log_entry_form_page.dart';
 
 
@@ -208,6 +210,19 @@ class _JobDetailPageState extends State<JobDetailPage>
     super.dispose();
   }
 
+  /// Send this job as a card to a colleague or group chat.
+  void _shareToChat() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ShareToChatPage(
+          currentStaff: widget.currentStaff,
+          job: ChatJob.fromJobMap(widget.job),
+        ),
+      ),
+    );
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -229,17 +244,25 @@ class _JobDetailPageState extends State<JobDetailPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Back
+              // Back (left) and share to a chat (right)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SoftIconButton(
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: 'Back',
-                    size: 44,
-                    onTap: () => Navigator.pop(context),
-                  ),
+                child: Row(
+                  children: [
+                    SoftIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Back',
+                      size: 44,
+                      onTap: () => Navigator.pop(context),
+                    ),
+                    const Spacer(),
+                    SoftIconButton(
+                      icon: Icons.share_rounded,
+                      tooltip: 'Share to chat',
+                      size: 44,
+                      onTap: _shareToChat,
+                    ),
+                  ],
                 ),
               ),
 

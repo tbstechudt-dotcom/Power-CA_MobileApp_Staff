@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../../../shared/widgets/home_style.dart';
 import '../../../../shared/widgets/soft_page.dart';
 import '../../../auth/domain/entities/staff.dart';
+import '../../../chat/data/chat_store.dart';
+import '../../../chat/presentation/chat_widgets.dart';
 
 /// Profile page displaying staff registration details
 class ProfilePage extends StatefulWidget {
@@ -19,6 +21,73 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  final _chat = ChatStore.instance;
+  bool _savingPhoto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chat.photosChanged.addListener(_onPhotos);
+    _chat.loadPhotos(widget.currentStaff.orgId);
+  }
+
+  @override
+  void dispose() {
+    _chat.photosChanged.removeListener(_onPhotos);
+    super.dispose();
+  }
+
+  void _onPhotos() {
+    if (mounted) setState(() {});
+  }
+
+  /// Tap on my avatar: view, take, choose or remove my profile photo
+  /// (colleagues see it in chat).
+  Future<void> _changePhoto() async {
+    final me = widget.currentStaff;
+    final current = _chat.photoOf(me.staffId);
+    final ChatPhotoChoice? choice;
+    try {
+      choice = await pickChatPhoto(
+        context,
+        title: 'Profile photo',
+        canRemove: current != null,
+        onView: current == null
+            ? null
+            : () => ChatPhotoViewer.open(context, _titleCase(me.name), current),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Couldn't open the photo. ${chatError(e)}")),
+        );
+      }
+      return;
+    }
+    if (choice == null || !mounted) return;
+    setState(() => _savingPhoto = true);
+    try {
+      await _chat.setMyPhoto(me, choice.remove ? null : choice.bytes);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            choice.remove ? 'Profile photo removed' : 'Profile photo updated',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Couldn't save the photo. ${chatError(e)}")),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingPhoto = false);
+    }
+  }
+
   String _getStaffRole(int? staffType) {
     switch (staffType) {
       case 1:
@@ -125,18 +194,27 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           Row(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: p.accent,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _getInitials(staff.name),
-                  style: SoftText.heading(p, size: 18).copyWith(
-                    color: p.isDark ? p.background : Colors.white,
+              ChatEditableAvatar(
+                size: 60,
+                busy: _savingPhoto,
+                onTap: _changePhoto,
+                avatar: ChatPhoto(
+                  url: _chat.photoOf(staff.staffId),
+                  size: 60,
+                  fallback: Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: p.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      _getInitials(staff.name),
+                      style: SoftText.heading(p, size: 20).copyWith(
+                        color: p.isDark ? p.background : Colors.white,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -154,6 +232,14 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     const SizedBox(height: 4),
                     Text(role, style: SoftText.caption(p, size: 12)),
+                    const SizedBox(height: 2),
+                    Text(
+                      _chat.photoOf(staff.staffId) == null
+                          ? 'Tap the photo to add one'
+                          : 'Tap the photo to change it',
+                      style: SoftText.caption(p, size: 11.5)
+                          .copyWith(color: p.muted),
+                    ),
                   ],
                 ),
               ),

@@ -2,6 +2,9 @@
     <!-- Required permissions -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Chat: share my current location -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
     <!-- Storage permissions for downloading APK -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>

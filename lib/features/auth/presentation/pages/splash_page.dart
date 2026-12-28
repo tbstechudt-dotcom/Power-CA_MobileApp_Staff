@@ -379,7 +379,7 @@ class _SplashPageState extends State<SplashPage> with SingleTickerProviderStateM
 
                 // Version text
                 Text(
-                  'Version 2.0.0',
+                  'Version 2.0.2',
                   style: TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 12.sp,

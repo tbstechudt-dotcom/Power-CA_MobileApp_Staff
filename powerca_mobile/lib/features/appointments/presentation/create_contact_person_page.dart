@@ -310,8 +310,14 @@ class _GroupChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SoftPalette.of(context);
     return Material(
-      color: selected ? p.pill : p.surface,
-      shape: StadiumBorder(side: BorderSide(color: selected ? p.pill : p.border)),
+      color: selected ? softFormBlue(p) : p.surface,
+      shape: StadiumBorder(
+        side: !selected
+            ? BorderSide(color: p.border)
+            : p.isDark
+                ? softFormBlueSide(p)
+                : BorderSide(color: softFormBlue(p)),
+      ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
@@ -319,7 +325,8 @@ class _GroupChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Text(
             label,
-            style: SoftText.heading(p, size: 13).copyWith(color: selected ? p.onPill : p.inkSoft),
+            style: SoftText.heading(p, size: 13)
+                .copyWith(color: selected ? softOnFormBlue(p) : p.inkSoft),
           ),
         ),
       ),
